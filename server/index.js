@@ -42,57 +42,44 @@ function uid(prefix = "id") {
 }
 
 async function callAI(system, prompt, images = []) {
-  const provider = (process.env.AI_PROVIDER || "openai").toLowerCase();
-  const model = process.env.AI_MODEL || "gpt-4o-mini";
-  let url;
-  let headers;
-  let body;
+  if (!process.env.OPENROUTER_API_KEY) return null;
 
-  if (provider === "openrouter" && process.env.OPENROUTER_API_KEY) {
-    url = "https://openrouter.ai/api/v1/chat/completions";
-    headers = {
+  const primaryModel = process.env.OPENROUTER_MODEL || "openrouter/free";
+  const fallbackModels = (process.env.OPENROUTER_FALLBACK_MODELS || "")
+    .split(",")
+    .map((model) => model.trim())
+    .filter(Boolean);
+  const content = [{ type: "text", text: prompt }];
+  for (const image of images) {
+    content.push({
+      type: "image_url",
+      image_url: { url: `data:${image.mime};base64,${image.data}` }
+    });
+  }
+
+  const body = {
+    model: primaryModel,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content }
+    ],
+    response_format: { type: "json_object" },
+    temperature: 0.2
+  };
+  if (fallbackModels.length) body.models = [primaryModel, ...fallbackModels];
+
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
       "content-type": "application/json",
       authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       "HTTP-Referer": process.env.OPENROUTER_SITE_URL || "http://localhost:3001",
       "X-Title": process.env.OPENROUTER_APP_NAME || "AssessAI"
-    };
-    body = {
-      model: process.env.OPENROUTER_MODEL || "openrouter/free",
-      messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-      response_format: { type: "json_object" },
-      temperature: 0.2
-    };
-  } else if (provider === "xai" && process.env.XAI_API_KEY) {
-    url = "https://api.x.ai/v1/chat/completions";
-    headers = { "content-type": "application/json", authorization: `Bearer ${process.env.XAI_API_KEY}` };
-    body = { model: process.env.AI_MODEL || "grok-3-mini", messages: [{ role: "system", content: system }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.2 };
-  } else if (provider === "anthropic" && process.env.ANTHROPIC_API_KEY) {
-    url = "https://api.anthropic.com/v1/messages";
-    headers = {
-      "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01"
-    };
-    body = { model: process.env.AI_MODEL || "claude-3-5-sonnet-latest", max_tokens: 6000, system, messages: [{ role: "user", content: prompt }] };
-  } else if (provider === "gemini" && process.env.GEMINI_API_KEY) {
-    url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
-    headers = { "content-type": "application/json" };
-    body = { system_instruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: prompt }] }] };
-  } else if (process.env.OPENAI_API_KEY) {
-    url = "https://api.openai.com/v1/chat/completions";
-    headers = { "content-type": "application/json", authorization: `Bearer ${process.env.OPENAI_API_KEY}` };
-    const content = [{ type: "text", text: prompt }];
-    for (const image of images) content.push({ type: "image_url", image_url: { url: `data:${image.mime};base64,${image.data}` } });
-    body = { model, messages: [{ role: "system", content: system }, { role: "user", content }], response_format: { type: "json_object" }, temperature: 0.2 };
-  } else {
-    return null;
-  }
-
-  const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error(`AI provider error ${response.status}: ${await response.text()}`);
+    },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) throw new Error(`OpenRouter error ${response.status}: ${await response.text()}`);
   const result = await response.json();
-  if (provider === "anthropic") return result.content?.map((item) => item.text || "").join("");
-  if (provider === "gemini") return result.candidates?.[0]?.content?.parts?.map((item) => item.text || "").join("");
   return result.choices?.[0]?.message?.content || "";
 }
 
@@ -151,7 +138,9 @@ function parseJson(text, fallback) {
 
 app.get("/api/health", (_req, res) => res.json({
   status: "ok",
-  aiConfigured: Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY),
+  provider: "openrouter",
+  model: process.env.OPENROUTER_MODEL || "openrouter/free",
+  aiConfigured: Boolean(process.env.OPENROUTER_API_KEY),
   searchConfigured: Boolean(process.env.SERPER_API_KEY || process.env.BING_SEARCH_API_KEY)
 }));
 
@@ -291,6 +280,15 @@ app.put("/api/assessments/:id", async (req, res) => {
   assessments[index] = { ...assessments[index], ...req.body, updatedAt: new Date().toISOString() };
   await writeStore("assessments", assessments);
   res.json(assessments[index]);
+});
+
+app.delete("/api/assessments/:id", async (req, res) => {
+  const assessments = await readStore("assessments");
+  const index = assessments.findIndex((item) => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: "Assessment not found" });
+  const [deleted] = assessments.splice(index, 1);
+  await writeStore("assessments", assessments);
+  res.json({ deleted: true, id: deleted.id });
 });
 
 async function buildPdf(assessment, includeAnswers) {

@@ -28,13 +28,12 @@ npm run dev
 
 ## Environment configuration
 
-Configure one AI provider:
+Configure OpenRouter:
 
-- `OPENAI_API_KEY`, `AI_PROVIDER=openai`, `AI_MODEL=gpt-4o-mini`
-- `ANTHROPIC_API_KEY`, `AI_PROVIDER=anthropic`, `AI_MODEL=claude-3-5-sonnet-latest`
-- `GEMINI_API_KEY`, `AI_PROVIDER=gemini`, `AI_MODEL=gemini-1.5-pro`
-- `OPENROUTER_API_KEY`, `AI_PROVIDER=openrouter`, `OPENROUTER_MODEL=openrouter/free`
-- `XAI_API_KEY`, `AI_PROVIDER=xai`, `AI_MODEL=grok-3-mini`
+- `OPENROUTER_API_KEY`
+- `AI_PROVIDER=openrouter`
+- `OPENROUTER_MODEL=openrouter/free`
+- Optional `OPENROUTER_FALLBACK_MODELS` as comma-separated free model IDs
 
 Optionally configure web search:
 

@@ -38,6 +38,9 @@ button { cursor: pointer; }
 .assessment-grid { margin: 0 38px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .assessment-card { background: #fff; border: 1px solid #e5e8ef; border-radius: 12px; text-align: left; padding: 18px; color: inherit; min-height: 180px; }
 .assessment-card:hover { border-color: #bbb7ff; box-shadow: 0 8px 24px rgba(39,45,65,.08); }
+.assessment-card { cursor: pointer; }
+.delete-button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #9a9fab; display: grid; place-items: center; }
+.delete-button:hover { background: #fff0f0; color: #b83a3a; }
 .card-top, .card-footer { display: flex; justify-content: space-between; align-items: center; }
 .status { border-radius: 20px; background: #eef0f5; color: #777f8d; text-transform: capitalize; font-size: 11px; padding: 5px 8px; }
 .status.published { background: #dcf8e8; color: #218557; }

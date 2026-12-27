@@ -54,6 +54,17 @@ function Dashboard({ setPage, setSelected }) {
 
   const open = (assessment) => { setSelected(assessment); setPage("editor"); };
 
+  const deleteAssessment = async (event, assessment) => {
+    event.stopPropagation();
+    if (!window.confirm(`Delete "${assessment.title}"? This cannot be undone.`)) return;
+    try {
+      await api(`/api/assessments/${assessment.id}`, { method: "DELETE" });
+      setAssessments((current) => current.filter((item) => item.id !== assessment.id));
+    } catch (error) {
+      window.alert(error.message);
+    }
+  };
+
   return (
     <div>
       <header className="topbar">
@@ -80,10 +91,14 @@ function Dashboard({ setPage, setSelected }) {
           ) : (
             <div className="assessment-grid">
               {assessments.map((assessment) => (
-                <button className="assessment-card" key={assessment.id} onClick={() => open(assessment)}>
+                <div className="assessment-card" key={assessment.id} onClick={() => open(assessment)} role="button" tabIndex="0"
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") open(assessment); }}>
                   <div className="card-top">
                     <span className={`status ${assessment.status}`}>{assessment.status}</span>
-                    <Icon name="more" />
+                    <button className="delete-button" type="button" title={`Delete ${assessment.title}`}
+                      onClick={(event) => deleteAssessment(event, assessment)}>
+                      <Icon name="close" />
+                    </button>
                   </div>
                   <h3>{assessment.title}</h3>
                   <p>{assessment.questions.length} questions · {assessment.duration || 60} min</p>
@@ -91,7 +106,7 @@ function Dashboard({ setPage, setSelected }) {
                     <span>{new Date(assessment.updatedAt).toLocaleDateString()}</span>
                     <span>Open <Icon name="arrow" /></span>
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           )}
