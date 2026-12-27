@@ -2,8 +2,22 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
 const api = async (url, options) => {
-  const response = await fetch(url, options);
+  if (!API_BASE_URL && window.location.hostname.endsWith(".github.io")) {
+    throw new Error("Backend unavailable: set VITE_API_BASE_URL in GitHub Actions variables.");
+  }
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${url}`, options);
+  } catch {
+    throw new Error("Cannot reach the assessment backend. Check the backend URL and availability.");
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(`Backend returned HTTP ${response.status}. Check VITE_API_BASE_URL.`);
+  }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Request failed");
   return data;
@@ -48,8 +62,12 @@ function Shell({ page, setPage, children }) {
 function Dashboard({ setPage, setSelected }) {
   const [assessments, setAssessments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [backendError, setBackendError] = useState("");
   useEffect(() => {
-    api("/api/assessments").then(setAssessments).catch(console.error).finally(() => setLoading(false));
+    api("/api/assessments")
+      .then(setAssessments)
+      .catch((error) => setBackendError(error.message))
+      .finally(() => setLoading(false));
   }, []);
 
   const open = (assessment) => { setSelected(assessment); setPage("editor"); };
@@ -80,6 +98,12 @@ function Dashboard({ setPage, setSelected }) {
 
       <section>
         <div className="section-heading"><h2>Recent assessments</h2></div>
+        {backendError && (
+          <div className="error live-error">
+            <strong>Live deployment configuration error</strong>
+            <p>{backendError}</p>
+          </div>
+        )}
         {loading ? <div className="empty-card">Loading assessments…</div> :
           assessments.length === 0 ? (
             <div className="empty-card">

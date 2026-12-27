@@ -41,3 +41,12 @@ Optionally configure web search:
 - `BING_SEARCH_API_KEY` with `SEARCH_PROVIDER=bing`
 
 Without provider keys, the app remains usable with built-in fallback question generation.
+
+## GitHub Pages deployment
+
+GitHub Pages hosts only the frontend. Set this repository variable before deployment:
+
+- `VITE_API_BASE_URL`: Public HTTPS URL of the Express backend, for example `https://assessment-api.example.com`
+
+The backend must be separately deployed and provide `/api/health` and `/api/*`.
+Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL=openrouter/free` on the backend, never in the static Pages workflow.
